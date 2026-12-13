@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Trash2, UserPlus, PlusCircle, Filter } from "lucide-react";
+import {
+  Trash2,
+  UserPlus,
+  PlusCircle,
+  Filter,
+  Search,
+  RotateCcw,
+} from "lucide-react";
 import { MAIN_DEPARTMENTS, getSubDepartments } from "../Data/mockData";
 
 export default function AdminPanel({
@@ -20,7 +27,7 @@ export default function AdminPanel({
     getSubDepartments(defaultDept)[0] || ""
   );
 
-  // Filter states for Attendance section
+  // 1. Filter states for Attendance section (initially empty)
   const [filterDept, setFilterDept] = useState("");
   const [filterSubDept, setFilterSubDept] = useState("All");
 
@@ -36,19 +43,32 @@ export default function AdminPanel({
       })
     : [];
 
-  // Filter states for Admin Accounts / Fee section
+  // 2. Filter states for Admin Accounts / Fee section (initially empty)
   const [feeFilterDept, setFeeFilterDept] = useState("");
   const [feeFilterSubDept, setFeeFilterSubDept] = useState("All");
+  const [feeStatusFilter, setFeeStatusFilter] = useState("All");
+  const [feeSearch, setFeeSearch] = useState("");
 
-  const hasSelectedFeeDept = Boolean(feeFilterDept);
+  const hasFeeSearchCriteria =
+    Boolean(feeFilterDept) || Boolean(feeSearch.trim());
 
-  const filteredFeeStudents = hasSelectedFeeDept
+  const filteredFeeStudents = hasFeeSearchCriteria
     ? students.filter((st) => {
-        const deptMatch = (st.department || st.branch) === feeFilterDept;
+        const stuDept = st.department || st.branch || "";
+        const stuSub = st.subDepartment || st.branch || "";
+        const q = feeSearch.trim().toLowerCase();
+
+        const deptMatch = !feeFilterDept || stuDept === feeFilterDept;
         const subMatch =
-          feeFilterSubDept === "All" ||
-          (st.subDepartment || st.branch) === feeFilterSubDept;
-        return deptMatch && subMatch;
+          feeFilterSubDept === "All" || stuSub === feeFilterSubDept;
+        const statusMatch =
+          feeStatusFilter === "All" || st.feeStatus === feeStatusFilter;
+        const searchMatch =
+          !q ||
+          (st.name || "").toLowerCase().includes(q) ||
+          (st.id || "").toLowerCase().includes(q);
+
+        return deptMatch && subMatch && statusMatch && searchMatch;
       })
     : [];
 
@@ -102,6 +122,13 @@ export default function AdminPanel({
     }
   };
 
+  const handleResetFeeFilters = () => {
+    setFeeFilterDept("");
+    setFeeFilterSubDept("All");
+    setFeeStatusFilter("All");
+    setFeeSearch("");
+  };
+
   const handleCreateHod = (e) => {
     e.preventDefault();
     if (!hodName.trim() || !hodEmail.trim()) return;
@@ -132,7 +159,7 @@ export default function AdminPanel({
   const filterSubDeptOptions = hasSelectedDept
     ? getSubDepartments(filterDept)
     : [];
-  const feeFilterSubDeptOptions = hasSelectedFeeDept
+  const feeFilterSubDeptOptions = feeFilterDept
     ? getSubDepartments(feeFilterDept)
     : [];
 
@@ -488,20 +515,33 @@ export default function AdminPanel({
 
       {/* Section 3: Department-Wise Student Accounts / Fee Records */}
       <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
-        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
           <div>
             <h3 className="text-base font-semibold text-white">
-              Student Accounts & Fee Records{" "}
-              {hasSelectedFeeDept
-                ? `(${filteredFeeStudents.length} Students — ${feeFilterDept})`
+              Student Accounts & Fee Status{" "}
+              {hasFeeSearchCriteria
+                ? `(${filteredFeeStudents.length} Students${
+                    feeFilterDept ? ` — ${feeFilterDept}` : ""
+                  })`
                 : ""}
             </h3>
             <p className="text-xs text-slate-400">
-              Department select karne par hi us department ke students ka fee status show hoga.
+              Department select karne ya Student ID/Name search karne par hi fee records show honge.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={feeSearch}
+                onChange={(e) => setFeeSearch(e.target.value)}
+                placeholder="Search ID or Name..."
+                className="rounded-lg border border-slate-700 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none sm:text-sm"
+              />
+            </div>
+
             <select
               value={feeFilterDept}
               onChange={(e) => {
@@ -520,7 +560,7 @@ export default function AdminPanel({
 
             <select
               value={feeFilterSubDept}
-              disabled={!hasSelectedFeeDept}
+              disabled={!feeFilterDept}
               onChange={(e) => setFeeFilterSubDept(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-medium text-white focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             >
@@ -531,18 +571,45 @@ export default function AdminPanel({
                 </option>
               ))}
             </select>
+
+            <select
+              value={feeStatusFilter}
+              disabled={!hasFeeSearchCriteria}
+              onChange={(e) => setFeeStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-medium text-white focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              <option value="All">All Status</option>
+              <option value="Paid">Paid</option>
+              <option value="Pending">Pending</option>
+              <option value="Partial">Partial</option>
+            </select>
+
+            {hasFeeSearchCriteria && (
+              <button
+                type="button"
+                onClick={handleResetFeeFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </button>
+            )}
           </div>
         </div>
 
-        {!hasSelectedFeeDept ? (
+        {!hasFeeSearchCriteria ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-950/60 px-4 py-10 text-center">
             <Filter className="mb-2 h-6 w-6 text-blue-400" />
             <p className="text-sm font-medium text-slate-200">
               Koi Department Selected Nahi Hai
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Student fee records dekhne ya update karne ke liye upar se Department select karein.
+              Student account fee status dekhne ya update karne ke liye upar se Department select karein ya Student ID/Name search karein.
             </p>
+          </div>
+        ) : filteredFeeStudents.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-8 text-center text-xs text-slate-400">
+            Selected department/filter mein koi student nahi mila.
           </div>
         ) : (
           <>

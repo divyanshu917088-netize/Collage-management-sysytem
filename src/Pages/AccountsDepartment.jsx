@@ -1,12 +1,18 @@
 import { useState, useMemo } from "react";
-import { Search, RotateCcw } from "lucide-react";
+import { Search, RotateCcw, Filter, Receipt } from "lucide-react";
 import { MAIN_DEPARTMENTS, getSubDepartments } from "../Data/mockData";
 
-export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
+export default function AccountsDepartment({
+  students,
+  onUpdateFeeStatus,
+  onOpenReceipt,
+}) {
   const [search, setSearch] = useState("");
-  const [filterDept, setFilterDept] = useState("All");
+  const [filterDept, setFilterDept] = useState("");
   const [filterSubDept, setFilterSubDept] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
+
+  const hasActiveFilter = Boolean(filterDept) || Boolean(search.trim());
 
   const handleDeptChange = (newDept) => {
     setFilterDept(newDept);
@@ -15,20 +21,19 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
 
   const handleReset = () => {
     setSearch("");
-    setFilterDept("All");
+    setFilterDept("");
     setFilterSubDept("All");
     setFilterStatus("All");
   };
 
   const subDeptOptions = useMemo(() => {
-    const raw =
-      filterDept === "All"
-        ? MAIN_DEPARTMENTS.flatMap((d) => getSubDepartments(d))
-        : getSubDepartments(filterDept);
-    return Array.from(new Set(raw));
+    if (!filterDept) return [];
+    return Array.from(new Set(getSubDepartments(filterDept)));
   }, [filterDept]);
 
   const filtered = useMemo(() => {
+    if (!hasActiveFilter) return [];
+
     const q = search.trim().toLowerCase();
     return (students || []).filter((s) => {
       const stuDept = s.department || s.branch || "";
@@ -38,7 +43,7 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
         !q ||
         (s.name || "").toLowerCase().includes(q) ||
         (s.id || "").toLowerCase().includes(q);
-      const matchDept = filterDept === "All" || stuDept === filterDept;
+      const matchDept = !filterDept || stuDept === filterDept;
       const matchSubDept =
         filterSubDept === "All" || stuSub === filterSubDept;
       const matchStatus =
@@ -46,7 +51,7 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
 
       return matchName && matchDept && matchSubDept && matchStatus;
     });
-  }, [students, search, filterDept, filterSubDept, filterStatus]);
+  }, [students, search, filterDept, filterSubDept, filterStatus, hasActiveFilter]);
 
   return (
     <div className="space-y-5">
@@ -54,8 +59,17 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
         <div>
           <h2 className="text-xl font-bold text-white">Accounts Department</h2>
           <p className="text-sm text-slate-400">
-            Showing <span className="font-semibold text-blue-400">{filtered.length}</span> of{" "}
-            {(students || []).length} students
+            {hasActiveFilter ? (
+              <>
+                Showing{" "}
+                <span className="font-semibold text-blue-400">
+                  {filtered.length}
+                </span>{" "}
+                students {filterDept ? `in ${filterDept}` : ""}
+              </>
+            ) : (
+              "Fee records dekhne aur receipt generate karne ke liye Department select karein ya Student ID/Name search karein."
+            )}
           </p>
         </div>
 
@@ -76,7 +90,7 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
             onChange={(e) => handleDeptChange(e.target.value)}
             className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
           >
-            <option value="All">All Departments</option>
+            <option value="">-- Select Department --</option>
             {MAIN_DEPARTMENTS.map((dept) => (
               <option key={dept} value={dept}>
                 {dept}
@@ -86,8 +100,9 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
 
           <select
             value={filterSubDept}
+            disabled={!filterDept}
             onChange={(e) => setFilterSubDept(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <option value="All">All Branches</option>
             {subDeptOptions.map((sub) => (
@@ -99,8 +114,9 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
 
           <select
             value={filterStatus}
+            disabled={!hasActiveFilter}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <option value="All">All Status</option>
             <option value="Paid">Paid</option>
@@ -119,72 +135,107 @@ export default function AccountsDepartment({ students, onUpdateFeeStatus }) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase text-slate-400">
-            <tr>
-              <th className="px-4 py-3">Roll ID</th>
-              <th className="px-4 py-3">Student Name</th>
-              <th className="px-4 py-3">Department</th>
-              <th className="px-4 py-3">Branch / Course</th>
-              <th className="px-4 py-3">Fee Amount</th>
-              <th className="px-4 py-3">Current Status</th>
-              <th className="px-4 py-3 text-right">Update Fee Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/70">
-            {filtered.length === 0 ? (
+      {!hasActiveFilter ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/50 px-4 py-12 text-center">
+          <Filter className="mb-2.5 h-7 w-7 text-blue-400" />
+          <p className="text-sm font-medium text-slate-200">
+            Koi Department Selected Nahi Hai
+          </p>
+          <p className="mt-1 max-w-md text-xs text-slate-400">
+            Students ka fee status dekhne aur receipt generate karne ke liye upar se Department select karein ya Roll ID / Name search karein.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase text-slate-400">
               <tr>
-                <td colSpan="7" className="px-4 py-6 text-center text-slate-400">
-                  Is filter combination mein koi student nahi mila. Reset dabakar check karein.
-                </td>
+                <th className="px-4 py-3">Roll ID</th>
+                <th className="px-4 py-3">Student Name</th>
+                <th className="px-4 py-3">Department & Branch</th>
+                <th className="px-4 py-3">Fee Amount</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Submit Fee & Receipt</th>
               </tr>
-            ) : (
-              filtered.map((st) => (
-                <tr key={st.id} className="hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-mono text-xs text-blue-400">
-                    {st.id}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-white">{st.name}</td>
-                  <td className="px-4 py-3 text-slate-300">
-                    {st.department || st.branch || "General"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">
-                    {st.subDepartment || st.branch || "General"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">
-                    ₹{st.feeAmount || 45000}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        st.feeStatus === "Paid"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : st.feeStatus === "Partial"
-                          ? "bg-blue-500/15 text-blue-300"
-                          : "bg-amber-500/15 text-amber-300"
-                      }`}
-                    >
-                      {st.feeStatus}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <select
-                      value={st.feeStatus}
-                      onChange={(e) => onUpdateFeeStatus(st.id, e.target.value)}
-                      className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
-                    >
-                      <option value="Paid">Paid</option>
-                      <option value="Pending">Pending</option>
-                      <option value="Partial">Partial</option>
-                    </select>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan="6"
+                    className="px-4 py-6 text-center text-slate-400"
+                  >
+                    Is filter combination mein koi student nahi mila. Reset dabakar check karein.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                filtered.map((st) => (
+                  <tr key={st.id} className="hover:bg-slate-800/40">
+                    <td className="px-4 py-3 font-mono text-xs text-blue-400">
+                      {st.id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-white">{st.name}</p>
+                      <p className="text-xs text-slate-400">
+                        Father: {st.fatherName || "—"}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-300">
+                      {st.department || "General"} •{" "}
+                      <span className="text-blue-400">
+                        {st.subDepartment || st.branch || "General"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-300">
+                      ₹{st.feeAmount || 55000}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          st.feeStatus === "Paid"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : st.feeStatus === "Partial"
+                            ? "bg-blue-500/15 text-blue-300"
+                            : "bg-amber-500/15 text-amber-300"
+                        }`}
+                      >
+                        {st.feeStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <select
+                          value={st.feeStatus}
+                          onChange={(e) =>
+                            onUpdateFeeStatus(st.id, e.target.value)
+                          }
+                          className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
+                        >
+                          <option value="Paid">Paid</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Partial">Partial</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenReceipt &&
+                            onOpenReceipt(st, st.feePayments?.[0] || null)
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600/20 px-2.5 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-600/30"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          Receipt
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

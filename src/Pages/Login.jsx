@@ -1,130 +1,185 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { GraduationCap } from "lucide-react";
+import {
+  GraduationCap,
+  ShieldCheck,
+  Building2,
+  ClipboardCheck,
+  Wallet,
+  Lock,
+  User,
+  LogIn,
+} from "lucide-react";
 import { MAIN_DEPARTMENTS, getSubDepartments } from "../Data/mockData";
 
-const DEMO_CREDENTIALS = {
-  Admin: {
-    email: "admin@college.edu",
-    password: "admin123",
-    name: "Principal Admin",
+const ROLES = [
+  {
+    id: "admin",
+    label: "Admin",
+    path: "/admin",
+    requiresDept: false,
+    icon: ShieldCheck,
   },
-  HOD: {
-    email: "hod@college.edu",
-    password: "hod123",
-    name: "Department HOD",
+  {
+    id: "hod",
+    label: "HOD",
+    path: "/hod",
+    requiresDept: true,
+    icon: Building2,
   },
-  Teacher: {
-    email: "teacher@college.edu",
-    password: "teacher123",
-    name: "Subject Teacher",
+  {
+    id: "teacher",
+    label: "Teacher",
+    path: "/teacher",
+    requiresDept: true,
+    icon: ClipboardCheck,
   },
-  Accounts: {
-    email: "accounts@college.edu",
-    password: "acc123",
-    name: "Accounts Officer",
+  {
+    id: "accounts",
+    label: "Accounts",
+    path: "/accounts",
+    requiresDept: false,
+    icon: Wallet,
   },
-  Student: {
-    email: "student@college.edu",
-    password: "stu123",
-    name: "Student Account",
+  {
+    id: "student",
+    label: "Student",
+    path: "/student",
+    requiresDept: true,
+    icon: GraduationCap,
   },
-};
+];
 
 export default function Login() {
-  const [role, setRole] = useState("Admin");
-  const [department, setDepartment] = useState(MAIN_DEPARTMENTS[0]);
-  const [subDepartment, setSubDepartment] = useState(
-    getSubDepartments(MAIN_DEPARTMENTS[0])[0]
-  );
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleMainDeptChange = (newDept) => {
-    setDepartment(newDept);
-    const subs = getSubDepartments(newDept);
-    setSubDepartment(subs[0] || "");
+  const [role, setRole] = useState(localStorage.getItem("cms_role") || "admin");
+  const [department, setDepartment] = useState("");
+  const [subDepartment, setSubDepartment] = useState("");
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const activeRoleCfg = ROLES.find((r) => r.id === role) || ROLES[0];
+  const subDeptOptions = department ? getSubDepartments(department) : [];
+
+  useEffect(() => {
+    setErrorMsg("");
+    if (!activeRoleCfg.requiresDept) {
+      setDepartment("");
+      setSubDepartment("");
+    }
+  }, [role, activeRoleCfg.requiresDept]);
+
+  const handleDepartmentChange = (nextDept) => {
+    setDepartment(nextDept);
+    setSubDepartment("");
+    setErrorMsg("");
   };
 
-  const handleSubmit = (e) => {
+  const handleLogin = (e) => {
     e.preventDefault();
-    setError("");
+    setErrorMsg("");
 
-    const cleanEmail = email.trim().toLowerCase();
-    const matched = DEMO_CREDENTIALS[role];
+    if (activeRoleCfg.requiresDept) {
+      if (!department) {
+        setErrorMsg("Pehle Department select karein.");
+        return;
+      }
+      if (!subDepartment) {
+        setErrorMsg("Ab Sub-Department / Branch select karein.");
+        return;
+      }
+    }
 
-    if (
-      !matched ||
-      cleanEmail !== matched.email.toLowerCase() ||
-      password !== matched.password
-    ) {
-      setError(`Invalid ${role} email/ID ya password.`);
+    if (!userId.trim()) {
+      setErrorMsg("Please ID enter karein.");
       return;
     }
 
-    localStorage.setItem("cms_role", role);
-    localStorage.setItem("cms_user_name", matched.name);
-    localStorage.setItem("cms_department", department);
-    localStorage.setItem("cms_subdepartment", subDepartment);
+    if (!password.trim()) {
+      setErrorMsg("Please Password enter karein.");
+      return;
+    }
 
-    if (role === "Admin") navigate("/admin");
-    else if (role === "HOD") navigate("/hod");
-    else if (role === "Teacher") navigate("/teacher");
-    else if (role === "Accounts") navigate("/accounts");
-    else navigate("/student");
+    localStorage.removeItem("cms_role");
+    localStorage.removeItem("cms_department");
+    localStorage.removeItem("cms_subdepartment");
+    localStorage.removeItem("cms_student_id");
+    localStorage.removeItem("cms_user_id");
+
+    localStorage.setItem("cms_role", activeRoleCfg.id);
+    localStorage.setItem("cms_user_id", userId.trim());
+
+    if (activeRoleCfg.requiresDept) {
+      localStorage.setItem("cms_department", department);
+      localStorage.setItem("cms_subdepartment", subDepartment);
+      if (activeRoleCfg.id === "student") {
+        localStorage.setItem("cms_student_id", userId.trim().toUpperCase());
+      }
+    }
+
+    navigate(activeRoleCfg.path, { replace: true });
   };
 
-  const currentSubDepts = getSubDepartments(department);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-7 shadow-xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-xl bg-blue-600/20 p-2.5 text-blue-400">
-            <GraduationCap className="h-7 w-7" />
+    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8 text-slate-100">
+      <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900/85 p-6 shadow-2xl sm:p-8">
+        {/* Header */}
+        <div className="mb-6 flex items-center gap-3 border-b border-slate-800 pb-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <GraduationCap className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-white">CampusCore Login</h1>
             <p className="text-xs text-slate-400">
-              Multi-Department College Management System
+              Pehle role chunein, phir required details bhar kar login karein.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-5">
+          {/* Step 1: Role Selection */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Select Role
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              1. Select Role
             </label>
-            <select
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value);
-                setError("");
-              }}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-            >
-              <option value="Admin">Admin</option>
-              <option value="HOD">HOD</option>
-              <option value="Teacher">Teacher</option>
-              <option value="Accounts">Accounts Department</option>
-              <option value="Student">Student</option>
-            </select>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+              {ROLES.map((item) => {
+                const Icon = item.icon;
+                const isSelected = role === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setRole(item.id)}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-center transition ${
+                      isSelected
+                        ? "border-blue-500 bg-blue-600 text-white shadow-sm"
+                        : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:bg-slate-900"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span className="text-xs font-semibold">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {(role === "HOD" || role === "Teacher" || role === "Student") && (
-            <>
+          {/* Step 2: Department -> Sub-Department (Only for HOD, Teacher, Student) */}
+          {activeRoleCfg.requiresDept && (
+            <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Main Department
+                  2. Department
                 </label>
                 <select
                   value={department}
-                  onChange={(e) => handleMainDeptChange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  onChange={(e) => handleDepartmentChange(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                 >
+                  <option value="">-- Select Department --</option>
                   {MAIN_DEPARTMENTS.map((dept) => (
                     <option key={dept} value={dept}>
                       {dept}
@@ -135,78 +190,96 @@ export default function Login() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Sub-Department / Course
+                  3. Sub-Department / Branch
                 </label>
                 <select
                   value={subDepartment}
-                  onChange={(e) => setSubDepartment(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  disabled={!department}
+                  onChange={(e) => {
+                    setSubDepartment(e.target.value);
+                    setErrorMsg("");
+                  }}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {currentSubDepts.map((sub) => (
+                  <option value="">
+                    {department
+                      ? "-- Select Sub-Department --"
+                      : "Pehle Department chunein"}
+                  </option>
+                  {subDeptOptions.map((sub) => (
                     <option key={sub} value={sub}>
                       {sub}
                     </option>
                   ))}
                 </select>
               </div>
-            </>
+            </div>
           )}
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Email or ID
-            </label>
-            <input
-              type="text"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={DEMO_CREDENTIALS[role].email}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
-            />
+          {/* Step 3/4: ID & Password */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                {activeRoleCfg.requiresDept ? "4. " : "2. "}
+                {activeRoleCfg.label} ID
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  value={userId}
+                  onChange={(e) => {
+                    setUserId(e.target.value);
+                    setErrorMsg("");
+                  }}
+                  placeholder={
+                    role === "student"
+                      ? "e.g. STU0001"
+                      : role === "hod"
+                      ? "e.g. HOD101"
+                      : `Enter ${activeRoleCfg.label} ID`
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                {activeRoleCfg.requiresDept ? "5. " : "3. "}
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setErrorMsg("");
+                  }}
+                  placeholder="Enter password"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-
-          {error && (
-            <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-              {error}
+          {errorMsg && (
+            <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300">
+              {errorMsg}
             </p>
           )}
 
+          {/* Login Button */}
           <button
             type="submit"
-            className="mt-2 w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-500"
           >
-            Login as {role}
+            <LogIn className="h-4 w-4" />
+            <span>Login as {activeRoleCfg.label}</span>
           </button>
         </form>
-
-        <div className="mt-5 rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-[11px] text-slate-400">
-          <p className="font-semibold text-slate-300">Demo Credentials ({role}):</p>
-          <p>
-            Email:{" "}
-            <span className="text-blue-400">{DEMO_CREDENTIALS[role].email}</span>
-          </p>
-          <p>
-            Password:{" "}
-            <span className="text-blue-400">
-              {DEMO_CREDENTIALS[role].password}
-            </span>
-          </p>
-        </div>
       </div>
     </div>
   );

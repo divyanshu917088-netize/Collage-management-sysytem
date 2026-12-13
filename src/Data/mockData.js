@@ -39,7 +39,7 @@ function makeSlug(str) {
     .slice(0, 6);
 }
 
-// Har sub-department (branch) ke liye 2 subjects automatically generate
+// Har sub-department (branch) ke liye 2 subjects
 const generatedSubjects = [];
 MAIN_DEPARTMENTS.forEach((dept, dIdx) => {
   const subs = getSubDepartments(dept);
@@ -115,7 +115,7 @@ export const initialHods = MAIN_DEPARTMENTS.map((dept, idx) => {
   };
 });
 
-// Har branch mein 5 teachers
+// Har branch mein 5 teachers (90 total)
 const generatedTeachers = [];
 let teacherCounter = 1;
 
@@ -151,7 +151,7 @@ MAIN_DEPARTMENTS.forEach((dept, dIdx) => {
 
 export const initialTeachers = generatedTeachers;
 
-// Har branch mein 10 students
+// Har branch mein 10 students (180 total)
 const generatedStudents = [];
 let studentCounter = 1;
 
@@ -169,6 +169,10 @@ MAIN_DEPARTMENTS.forEach((dept, dIdx) => {
         FIRST_NAMES[(dIdx * 4 + sIdx * 3 + st) % FIRST_NAMES.length];
       const lName =
         LAST_NAMES[(dIdx * 2 + sIdx * 4 + st) % LAST_NAMES.length];
+      const fatherLast =
+        LAST_NAMES[(dIdx * 3 + sIdx + st) % LAST_NAMES.length];
+      const motherFirst =
+        FIRST_NAMES[(dIdx + sIdx * 2 + st) % FIRST_NAMES.length];
 
       const total1 = 30;
       const present1 = Math.min(30, Math.max(18, 20 + ((st * 2 + sIdx) % 10)));
@@ -179,25 +183,56 @@ MAIN_DEPARTMENTS.forEach((dept, dIdx) => {
       const feeStatus =
         st % 5 === 0 ? "Pending" : st % 4 === 0 ? "Partial" : "Paid";
 
+      const totalFee =
+        dept === "Engineering"
+          ? 55000
+          : dept === "Pharmacy"
+          ? 48000
+          : dept === "Nursing"
+          ? 42000
+          : dept === "Law"
+          ? 44000
+          : 46000;
+
+      const paidAmount =
+        feeStatus === "Paid"
+          ? totalFee
+          : feeStatus === "Partial"
+          ? Math.round(totalFee * 0.5)
+          : 0;
+
+      const feePayments =
+        paidAmount > 0
+          ? [
+              {
+                receiptId: `RCP-${1000 + studentCounter}`,
+                amount: paidAmount,
+                date: `2026-08-${String((st % 25) + 1).padStart(2, "0")}`,
+                time: `${String(9 + (st % 7)).padStart(2, "0")}:${String(
+                  (st * 11) % 60
+                ).padStart(2, "0")} AM`,
+                mode: st % 2 === 0 ? "UPI / Online" : "Bank Challan",
+                status: feeStatus,
+              },
+            ]
+          : [];
+
       generatedStudents.push({
         id: `STU${String(studentCounter).padStart(4, "0")}`,
         name: `${fName} ${lName}`,
+        fatherName: `Sh. ${FIRST_NAMES[(dIdx + st) % FIRST_NAMES.length]} ${fatherLast}`,
+        motherName: `Smt. ${motherFirst} ${lName}`,
+        address: `H.No ${10 + st}, Sector ${((dIdx + sIdx) % 9) + 1}, Chandigarh`,
         department: dept,
         subDepartment: sub,
-        sem: sub.startsWith("M.Tech") || sub === "MCA" || sub === "MBA"
-          ? "3rd"
-          : "7th",
+        sem:
+          sub.startsWith("M.Tech") || sub === "MCA" || sub === "MBA"
+            ? "3rd"
+            : "7th",
         feeStatus,
-        feeAmount:
-          dept === "Engineering"
-            ? 55000
-            : dept === "Pharmacy"
-            ? 48000
-            : dept === "Nursing"
-            ? 42000
-            : dept === "Law"
-            ? 44000
-            : 46000,
+        feeAmount: totalFee,
+        paidAmount,
+        feePayments,
         assignedSubjects: [code1, code2],
         attendanceBySubject: {
           [code1]: { present: present1, total: total1 },
